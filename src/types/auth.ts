@@ -1,5 +1,8 @@
 export type UserRole = "customer" | "vendor" | "admin";
 
+/** Roles a visitor may self-register as. Admin accounts are never self-assigned. */
+export type SignUpRole = Exclude<UserRole, "admin">;
+
 /**
  * Shape of the user returned by the backend (`GET /api/auth/me`).
  * `role` is kept loose because it comes from the API and is normalized with

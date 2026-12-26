@@ -1,7 +1,11 @@
-import { jwtClient } from "better-auth/client/plugins";
+import {
+  inferAdditionalFields,
+  jwtClient,
+} from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 import { API_BASE_URL, clearAuthToken, getAuthToken } from "@/lib/api";
+import type { SignUpRole } from "@/types/auth";
 
 /**
  * Better Auth browser client for PizzaHub.
@@ -16,7 +20,18 @@ import { API_BASE_URL, clearAuthToken, getAuthToken } from "@/lib/api";
 export const authClient = createAuthClient({
   baseURL: API_BASE_URL,
   basePath: "/api/auth",
-  plugins: [jwtClient()],
+  plugins: [
+    jwtClient(),
+    // Mirror the backend's custom user fields so `user.role`, `image`, etc. are typed.
+    inferAdditionalFields({
+      user: {
+        role: { type: "string" },
+        businessName: { type: "string" },
+        isBlocked: { type: "boolean" },
+        subscriptionPlan: { type: "string" },
+      },
+    }),
+  ],
   fetchOptions: {
     credentials: "include",
   },
@@ -39,8 +54,8 @@ export interface EmailSignUpInput {
   email: string;
   password: string;
   image?: string;
-  /** PizzaHub account type; defaults to "customer" on the server. */
-  role?: "customer" | "vendor";
+  /** PizzaHub account type; defaults to "customer" on the server. Never "admin". */
+  role?: SignUpRole;
   /** Business name for vendor accounts. */
   businessName?: string;
   rememberMe?: boolean;

@@ -15,10 +15,16 @@ Next.js (App Router) storefront for PizzaHub, styled with a warm pizza-themed pa
 
 ```bash
 npm install
+cp .env.example .env.local   # then fill in the values below
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_API_URL` | No (defaults to `http://localhost:3001`) | Express + Better Auth backend base URL |
+| `NEXT_PUBLIC_IMGBB_API_KEY` | Only for profile photo uploads | Free ImgBB API key from [api.imgbb.com](https://api.imgbb.com), used by `/sign-up` to host the optional profile image. Inlined into the browser bundle at dev/build time, so restart the dev server after changing it. |
 
 ```bash
 npm run build   # production build
@@ -34,21 +40,27 @@ src/
     layout.tsx           # Root layout: Plus Jakarta Sans, AuthProvider, Navbar, Footer, <Toaster />
     not-found.tsx        # Custom 404 page (rendered inside the root layout)
     page.tsx             # Starter landing page using every integration
+    sign-up/page.tsx     # /sign-up page (metadata + SignUpForm)
   components/
+    auth/
+      sign-up-form.tsx   # Sign-up form: validation, ImgBB photo upload, role cards, Google OAuth, toasts
     layout/
       navbar.tsx         # Responsive navbar: public links, role-aware links, profile dropdown
       footer.tsx         # Footer: brand, quick links, contact info, socials, copyright
     providers/
       auth-provider.tsx  # Session context backed by GET /api/auth/me + POST /api/auth/sign-out
-    icons/social-icons.tsx  # X (new logo), Instagram, Facebook, YouTube SVGs
+    icons/
+      google-icon.tsx    # Multicolor Google "G" mark for OAuth buttons
+      social-icons.tsx   # X (new logo), Instagram, Facebook, YouTube SVGs
     logo.tsx             # Shared PizzaHub logo
-    ui/                  # shadcn/ui components (button, card, avatar, dropdown-menu, sheet, loading-spinner)
+    ui/                  # shadcn/ui components (button, card, avatar, input, label, dropdown-menu, sheet, loading-spinner)
   lib/
     api.ts               # Fetch helper: API_BASE_URL, JWT attachment/refresh, ApiError, api.{get,post,put,patch,delete}
-    auth-client.ts       # Better Auth browser client (email/password + Google OAuth)
+    auth-client.ts       # Better Auth browser client (email/password + Google OAuth, additional fields)
+    imgbb.ts             # ImgBB upload + client-side image type/size validation
     navigation.ts        # Route map, public links, role-aware links, active-link helper
     utils.ts             # cn() helper
-  types/auth.ts          # AuthUser, UserRole, role normalization + initials helpers
+  types/auth.ts          # AuthUser, UserRole, SignUpRole, role normalization + initials helpers
 ```
 
 Add more shadcn/ui components with:
@@ -115,7 +127,7 @@ const order = await api.post<{ order: Order }>("/api/orders", payload);
 
 ### `src/lib/auth-client.ts`
 
-Better Auth browser client (`better-auth/react`) pointing at the same backend and base path `/api/auth`, with the `jwtClient()` plugin and `credentials: "include"`.
+Better Auth browser client (`better-auth/react`) pointing at the same backend and base path `/api/auth`, with the `jwtClient()` and `inferAdditionalFields()` plugins and `credentials: "include"`. The additional-fields plugin mirrors the backend's custom user fields (`role`, `businessName`, `isBlocked`, `subscriptionPlan`) so responses are typed.
 
 ```ts
 import {
@@ -128,11 +140,35 @@ import {
 } from "@/lib/auth-client";
 
 await signInWithEmail({ email, password });
-await signUpWithEmail({ name, email, password, role: "customer" });
+await signUpWithEmail({
+  name,
+  email,
+  password,
+  role: "customer", // SignUpRole: "customer" | "vendor" — never "admin"
+  image: hostedImageUrl, // optional, from ImgBB
+});
 await signInWithGoogle("/dashboard"); // redirects to Google, then back to callbackURL
 const { data, isPending } = useSession();
 await signOutUser(); // also clears the cached JWT
 ```
+
+## Sign-up page (`/sign-up`)
+
+`src/app/sign-up/page.tsx` renders the client component `src/components/auth/sign-up-form.tsx`.
+
+- **Fields:** Full Name (2–80 chars), Email, Password (min 6 chars, at least one uppercase and one lowercase letter, with a live requirement checklist and show/hide toggle), optional Profile Image, and Account Role.
+- **Account Role:** Customer (default) or Vendor, chosen from two accessible card-style radio options. `SignUpRole` (`src/types/auth.ts`) and the form only ever submit `"customer"` or `"vendor"` — Admin is never offered, rendered, or submitted. Selecting a role has no effect on the Google button, which always creates a Customer account via the backend default.
+- **Validation & errors:** Inline messages under each field (`aria-invalid` + `aria-describedby`) and Sonner toasts. Validation runs on blur and then live while typing; submit re-checks everything and focuses the first invalid field. Duplicate emails (`USER_ALREADY_EXISTS` / "already exists") map to the Email field, server password errors map to the Password field, and other failures show a form-level alert. Focus is restored to the flagged field once the inputs re-enable.
+- **Profile image (optional):** Validated client-side (JPG, PNG, WEBP or GIF; non-empty; max 5 MB), previewed with a local object URL, and uploaded directly from the browser to ImgBB (`POST https://api.imgbb.com/1/upload?key=…`) on submit using `NEXT_PUBLIC_IMGBB_API_KEY`. The hosted URL is sent as the Better Auth `image`. If ImgBB fails or no key is configured, an inline error + toast explain the problem, no account is created, and the visitor can **Remove** the photo and submit again without one.
+- **Submit flow:** Button shows `Uploading photo…` while ImgBB is uploading and `Creating account…` while Better Auth creates the account. On success the response user is written into `AuthProvider` immediately (navbar updates), a success toast appears, and the browser navigates to the role-appropriate dashboard via `getDashboardHref`: Customer → `/dashboard`, Vendor → `/vendor/dashboard`.
+- **Google OAuth:** `Sign up with Google` calls `signInWithGoogle("/dashboard")` (Better Auth social provider `google`); the button shows a redirecting state until Google takes over.
+
+### Backend requirements (`../server`)
+
+- `emailAndPassword.minPasswordLength` is set to `6` in `server/index.js` to match the form rule (Better Auth's default of 8 would reject valid 6–7 character passwords).
+- `databaseHooks.user.create.before` sanitizes the requested `role`: only `"vendor"` is kept, and anything else (including `"admin"`) becomes `"customer"`, so role escalation is blocked server-side as well as in the UI.
+- Google OAuth requires `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, and the backend needs `CLIENT_ORIGIN=http://localhost:3000` in `server/.env` for credentialed requests from the Next.js dev server.
+- Better Auth redirects Google sign-ups back to `callbackURL` (`/dashboard`). Dashboard routes are not built yet, so they currently 404 until those pages are added.
 
 ## UI helpers
 
