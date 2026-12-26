@@ -124,12 +124,11 @@ export function Navbar() {
     setIsLoggingOut(true);
 
     try {
-      await logout();
+      await logout(routes.home);
       setMobileOpen(false);
       toast.success("Signed out", {
         description: "See you again soon — come back hungry!",
       });
-      router.push(routes.home);
       router.refresh();
     } catch {
       toast.error("Couldn't sign you out", {

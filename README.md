@@ -45,13 +45,14 @@ src/
   components/
     auth/
       field-error.tsx    # Shared inline field error (role="alert") used by auth forms
+      protected-route.tsx # Reusable auth/role guard: loading, guest redirect, 403, blocked-account, retry screens
       sign-in-form.tsx   # Sign-in form: email/password, Google OAuth, role-based redirect, toasts
       sign-up-form.tsx   # Sign-up form: validation, ImgBB photo upload, role cards, Google OAuth, toasts
     layout/
       navbar.tsx         # Responsive navbar: public links, role-aware links, profile dropdown
       footer.tsx         # Footer: brand, quick links, contact info, socials, copyright
     providers/
-      auth-provider.tsx  # Session context backed by GET /api/auth/me + POST /api/auth/sign-out
+      auth-provider.tsx  # Session context: GET /api/auth/me (401 = guest, other errors = retryable), logout(redirectTo?), JWT clearing
     icons/
       google-icon.tsx    # Multicolor Google "G" mark for OAuth buttons
       social-icons.tsx   # X (new logo), Instagram, Facebook, YouTube SVGs
@@ -93,7 +94,10 @@ Fonts: **Plus Jakarta Sans** is loaded in `layout.tsx` and drives both body text
 
 - Guests see **Home**, **Browse Menu**, **Sign In**, and **Sign Up**.
 - Signed-in users get role-aware links (`customer`, `vendor`, `admin`) plus a profile dropdown with avatar, name, email, role badge, **Dashboard**, **Profile Settings**, and **Logout**.
-- `AuthProvider` loads the session from `GET /api/auth/me` (with credentials) and signs out via `POST /api/auth/sign-out`. For the backend to accept requests from the Next.js dev server, set `CLIENT_ORIGIN=http://localhost:3000` in `server/.env`.
+- `AuthProvider` loads the session once from `GET /api/auth/me` (with credentials) and signs out via `POST /api/auth/sign-out`. For the backend to accept requests from the Next.js dev server, set `CLIENT_ORIGIN=http://localhost:3000` in `server/.env`.
+  - Only a `401` counts as "guest" (`user: null`). Network failures, timeouts and `5xx` responses set `error` instead, so a logged-in user reloading a protected page is never mistaken for signed out. `refresh()` retries the check.
+  - `logout()` clears the session and the cached JWT. Pass a destination (`logout(routes.home)`) to have the provider navigate after sign-out; doing it there keeps the navigation from racing `ProtectedRoute`'s guest redirect. Navbar **Logout** and the blocked-account **Sign out** button both use this.
+  - Protect pages with the `ProtectedRoute` wrapper described below.
 - Route paths are centralized in `src/lib/navigation.ts` and should match the pages as they are added:
 
 | Page | Route |
@@ -169,6 +173,52 @@ await signOutUser(); // also clears the cached JWT
 - **Google OAuth:** `Sign in with Google` stores a session marker, calls `signInWithGoogle("/sign-in")` and keeps the button loading until Google takes over. Because the role is only known after the OAuth round-trip, Better Auth returns to `/sign-in`; the form's redirect effect waits for `AuthProvider` to load the session, shows a "Signed in with Google!" toast, and replaces the URL with the role's dashboard. If the visitor returns without a session, the marker is cleared and an error toast explains that Google sign-in wasn't completed.
 - **Already signed in:** Visiting `/sign-in` with an active session (or returning from Google) shows a centered "You're already signed in" status card with a spinner and redirects to the same role-based destination. Unknown or missing roles normalize to `customer` via `normalizeUserRole`.
 
+## ProtectedRoute (auth + role guard)
+
+`src/components/auth/protected-route.tsx` exports `ProtectedRoute`, a client wrapper for any page or layout that needs a signed-in user, a specific role, or both. It reads the session from `AuthProvider` and never renders children until access is confirmed.
+
+```tsx
+import { ProtectedRoute } from "@/components/auth/protected-route";
+
+// Any signed-in, non-blocked user
+export default function OrdersPage() {
+  return (
+    <ProtectedRoute>
+      <OrdersContent />
+    </ProtectedRoute>
+  );
+}
+
+// Only vendors and admins
+export default function AdminMenuPage() {
+  return (
+    <ProtectedRoute allowedRoles={["admin"]}>
+      <AdminMenuContent />
+    </ProtectedRoute>
+  );
+}
+```
+
+| Prop | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `children` | `ReactNode` | — | Rendered only after auth + role + blocked checks pass. |
+| `allowedRoles` | `readonly UserRole[]` | — (any role) | Roles permitted to view the page. Omit or pass an empty array to allow any signed-in, non-blocked user. |
+| `redirectTo` | `string` | `routes.signIn` (`/sign-in`) | Where guests are sent. Custom values are respected; protected pages `router.replace` to it. |
+| `loadingFallback` | `ReactNode` | built-in spinner card | Replaces the "Checking your session…" screen while the initial check is in flight. |
+
+**Decision order** (the first match wins):
+
+1. **Checking** — `isLoading && !user`: show the spinner card (or `loadingFallback`). Nothing is rendered and no redirect happens yet, so reloading while logged in never flashes a 403/redirect or bounces to `/sign-in` before `/api/auth/me` answers.
+2. **Inconclusive check** — `error && !user` (offline, timeout, `5xx`): show "We couldn't verify your session" with **Try again** (`refresh()`) and **Back to Home**. The URL is kept; only a real `401` means guest.
+3. **Guest** — `user === null`: `router.replace(redirectTo)` (no history entry left behind for the protected page) behind a brief "Redirecting to sign in…" status card.
+4. **Blocked** — `user.isBlocked === true`: show the "Your account has been blocked" card with the account email, a `mailto:hello@pizzahub.com` contact link, **Sign out** (calls `logout(routes.home)`, shows `Signing out…`, error toast + retry on failure) and **Back to Home**. This is checked before roles, so blocked users see the blocked message even on pages their role could otherwise open or that they could not open.
+5. **Role mismatch** — `allowedRoles` is set and the normalized role is not in it: show a branded **403** screen ("This kitchen is off-limits.") naming the user's current role, with **Go to My Dashboard** (`getDashboardHref(role)`) and **Back to Home**. The URL is not changed.
+6. Otherwise render `children`.
+
+Roles are normalized with `normalizeUserRole`, so missing, `null` or unknown roles are treated as `customer` (and casing like `"ADMIN"` is handled). While an explicit `logout(redirectTo)` navigation is in flight the guard shows a transient "Signing you out…" card and lets that navigation finish instead of hijacking it with `/sign-in`.
+
+> `ProtectedRoute` is a UI convenience, not a security boundary: backend endpoints must still verify the session and enforce role/blocked rules for every API call.
+
 ## Sign-up page (`/sign-up`)
 
 `src/app/sign-up/page.tsx` renders the client component `src/components/auth/sign-up-form.tsx`.
@@ -187,6 +237,7 @@ await signOutUser(); // also clears the cached JWT
 - Google OAuth requires `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, and the backend needs `CLIENT_ORIGIN=http://localhost:3000` in `server/.env` for credentialed requests from the Next.js dev server.
 - Better Auth redirects Google sign-ups back to `callbackURL` (`/dashboard/customer`) and the sign-in Google flow back to `/sign-in`. The dashboard routes (`/dashboard/customer`, `/dashboard/vendor`, `/dashboard/admin`) are not built yet, so they currently 404 until those pages are added.
 - Sign-in needs no extra backend configuration: Better Auth's email/password sign-in returns the user with custom fields (`role`, `businessName`, `isBlocked`) when `inferAdditionalFields` is configured on the client, and `/api/auth/me` exposes the same fields for session restoration.
+- `ProtectedRoute` relies on `/api/auth/me` responses carrying `role` and `isBlocked`; make sure the `/api/auth/me` route on the server includes both (it already returns the full user), and that `isBlocked` stays a boolean so blocked accounts can be stopped in the UI. The backend should also reject requests from blocked users with `403`.
 
 ## UI helpers
 
