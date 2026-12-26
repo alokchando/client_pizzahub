@@ -32,6 +32,7 @@ src/
   app/
     globals.css          # Tailwind v4 theme, brand palette, shadcn tokens, Sonner styles
     layout.tsx           # Root layout: Plus Jakarta Sans, AuthProvider, Navbar, Footer, <Toaster />
+    not-found.tsx        # Custom 404 page (rendered inside the root layout)
     page.tsx             # Starter landing page using every integration
   components/
     layout/
@@ -41,9 +42,10 @@ src/
       auth-provider.tsx  # Session context backed by GET /api/auth/me + POST /api/auth/sign-out
     icons/social-icons.tsx  # X (new logo), Instagram, Facebook, YouTube SVGs
     logo.tsx             # Shared PizzaHub logo
-    ui/                  # shadcn/ui components (button, card, avatar, dropdown-menu, sheet)
+    ui/                  # shadcn/ui components (button, card, avatar, dropdown-menu, sheet, loading-spinner)
   lib/
-    api.ts               # API_BASE_URL (NEXT_PUBLIC_API_URL)
+    api.ts               # Fetch helper: API_BASE_URL, JWT attachment/refresh, ApiError, api.{get,post,put,patch,delete}
+    auth-client.ts       # Better Auth browser client (email/password + Google OAuth)
     navigation.ts        # Route map, public links, role-aware links, active-link helper
     utils.ts             # cn() helper
   types/auth.ts          # AuthUser, UserRole, role normalization + initials helpers
@@ -87,3 +89,59 @@ Fonts: **Plus Jakarta Sans** is loaded in `layout.tsx` and drives both body text
 | Vendor | `/vendor/dashboard`, `/vendor/menu`, `/vendor/orders` |
 | Admin | `/admin/dashboard`, `/admin/users`, `/admin/menu`, `/admin/transactions` |
 | Profile Settings | `/settings/profile` |
+
+## API & auth clients
+
+### `src/lib/api.ts`
+
+A small typed `fetch` wrapper for the Express backend. `API_BASE_URL` comes from `NEXT_PUBLIC_API_URL` and defaults to `http://localhost:3001`.
+
+```ts
+import { api, ApiError } from "@/lib/api";
+
+const items = await api.get<MenuItem[]>("/api/menu", {
+  query: { category: "pizza", page: 1 },
+});
+const order = await api.post<{ order: Order }>("/api/orders", payload);
+```
+
+- Sends cookies on every request (`credentials: "include"`, `cache: "no-store"`).
+- Fetches a Better Auth JWT from `GET /api/auth/token`, caches it until shortly before `exp`, and attaches `Authorization: Bearer <token>` automatically. Concurrent callers share one token request.
+- On `401` it clears the cached token, refreshes once, and replays the request (disable with `skipAuthRefresh: true`).
+- Never attaches the JWT to `/api/auth/*` endpoints (those use the session cookie); pass `auth: false` to opt out per request.
+- JSON-encodes plain objects/arrays; `FormData`, `Blob`, `URLSearchParams`, strings and streams pass through untouched.
+- Non-2xx responses throw `ApiError` with `status`, `data`, `url`, and `isUnauthorized` / `isForbidden` / `isNotFound` helpers.
+- Use `clearAuthToken()` after signing out to drop the cached JWT.
+
+### `src/lib/auth-client.ts`
+
+Better Auth browser client (`better-auth/react`) pointing at the same backend and base path `/api/auth`, with the `jwtClient()` plugin and `credentials: "include"`.
+
+```ts
+import {
+  authClient,
+  signInWithEmail,
+  signUpWithEmail,
+  signInWithGoogle,
+  signOutUser,
+  useSession,
+} from "@/lib/auth-client";
+
+await signInWithEmail({ email, password });
+await signUpWithEmail({ name, email, password, role: "customer" });
+await signInWithGoogle("/dashboard"); // redirects to Google, then back to callbackURL
+const { data, isPending } = useSession();
+await signOutUser(); // also clears the cached JWT
+```
+
+## UI helpers
+
+- **`LoadingSpinner`** (`src/components/ui/loading-spinner.tsx`): brand-red spinner with `size` (`xs`–`xl`), `label`, `showLabel`, `fullPage`, and `className` props. It renders `role="status"` with an accessible label.
+
+  ```tsx
+  <LoadingSpinner />
+  <LoadingSpinner size="sm" showLabel label="Saving…" />
+  <LoadingSpinner fullPage label="Loading your menu…" />
+  ```
+
+- **404 page** (`src/app/not-found.tsx`): custom PizzaHub-styled "lost slice" page shown for unmatched routes and `notFound()` calls, rendered inside the global Navbar/Footer. Links back to Home and Browse Menu, plus a helpful-links card.

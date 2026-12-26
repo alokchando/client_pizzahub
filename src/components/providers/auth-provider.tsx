@@ -10,7 +10,8 @@ import {
   type ReactNode,
 } from "react";
 
-import { API_BASE_URL } from "@/lib/api";
+import { api } from "@/lib/api";
+import { signOutUser } from "@/lib/auth-client";
 import type { AuthUser } from "@/types/auth";
 
 interface AuthContextValue {
@@ -31,19 +32,13 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 /** Fetch the current user from the backend; resolves to null for guests/errors. */
 async function fetchCurrentUser(): Promise<AuthUser | null> {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
-      method: "GET",
-      credentials: "include",
-      cache: "no-store",
-      headers: { Accept: "application/json" },
+    // `/api/auth/*` endpoints use the session cookie, so no JWT is attached.
+    const data = await api.get<{ user?: AuthUser | null }>("/api/auth/me", {
+      auth: false,
     });
-
-    if (!response.ok) return null;
-
-    const data = (await response.json()) as { user?: AuthUser | null };
     return data.user ?? null;
   } catch {
-    // Backend unreachable — treat the visitor as a guest.
+    // 401 for guests, or backend unreachable — treat the visitor as a guest.
     return null;
   }
 }
@@ -73,17 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
-    const response = await fetch(`${API_BASE_URL}/api/auth/sign-out`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Sign out failed with status ${response.status}`);
-    }
-
+    await signOutUser();
     setUser(null);
   }, []);
 
