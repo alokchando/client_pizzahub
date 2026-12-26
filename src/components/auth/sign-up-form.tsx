@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { FieldError } from "@/components/auth/field-error";
 import { GoogleIcon } from "@/components/icons/google-icon";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -183,24 +184,6 @@ const roleOptions: {
     icon: Store,
   },
 ];
-
-/* -------------------------------------------------------------------------- */
-/*                              Small components                              */
-/* -------------------------------------------------------------------------- */
-
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
-  return (
-    <p
-      id={id}
-      role="alert"
-      className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-destructive"
-    >
-      <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
-      <span>{message}</span>
-    </p>
-  );
-}
 
 /* -------------------------------------------------------------------------- */
 /*                                Sign-up form                                */

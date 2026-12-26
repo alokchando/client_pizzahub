@@ -20,14 +20,14 @@ export const routes = {
   signUp: "/sign-up",
   profileSettings: "/settings/profile",
   // Customer
-  customerDashboard: "/dashboard",
+  customerDashboard: "/dashboard/customer",
   customerOrders: "/orders",
   // Vendor
-  vendorDashboard: "/vendor/dashboard",
+  vendorDashboard: "/dashboard/vendor",
   vendorMenu: "/vendor/menu",
   vendorOrders: "/vendor/orders",
   // Admin
-  adminDashboard: "/admin/dashboard",
+  adminDashboard: "/dashboard/admin",
   adminUsers: "/admin/users",
   adminMenu: "/admin/menu",
   adminTransactions: "/admin/transactions",

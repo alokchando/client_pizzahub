@@ -40,9 +40,12 @@ src/
     layout.tsx           # Root layout: Plus Jakarta Sans, AuthProvider, Navbar, Footer, <Toaster />
     not-found.tsx        # Custom 404 page (rendered inside the root layout)
     page.tsx             # Starter landing page using every integration
+    sign-in/page.tsx     # /sign-in page (metadata + SignInForm)
     sign-up/page.tsx     # /sign-up page (metadata + SignUpForm)
   components/
     auth/
+      field-error.tsx    # Shared inline field error (role="alert") used by auth forms
+      sign-in-form.tsx   # Sign-in form: email/password, Google OAuth, role-based redirect, toasts
       sign-up-form.tsx   # Sign-up form: validation, ImgBB photo upload, role cards, Google OAuth, toasts
     layout/
       navbar.tsx         # Responsive navbar: public links, role-aware links, profile dropdown
@@ -97,9 +100,9 @@ Fonts: **Plus Jakarta Sans** is loaded in `layout.tsx` and drives both body text
 | --- | --- |
 | Home / Browse Menu | `/` / `/menu` |
 | Sign In / Sign Up | `/sign-in` / `/sign-up` |
-| Customer | `/dashboard`, `/orders` |
-| Vendor | `/vendor/dashboard`, `/vendor/menu`, `/vendor/orders` |
-| Admin | `/admin/dashboard`, `/admin/users`, `/admin/menu`, `/admin/transactions` |
+| Customer dashboard / orders | `/dashboard/customer`, `/orders` |
+| Vendor dashboard / pages | `/dashboard/vendor`, `/vendor/menu`, `/vendor/orders` |
+| Admin dashboard / pages | `/dashboard/admin`, `/admin/users`, `/admin/menu`, `/admin/transactions` |
 | Profile Settings | `/settings/profile` |
 
 ## API & auth clients
@@ -147,10 +150,24 @@ await signUpWithEmail({
   role: "customer", // SignUpRole: "customer" | "vendor" — never "admin"
   image: hostedImageUrl, // optional, from ImgBB
 });
-await signInWithGoogle("/dashboard"); // redirects to Google, then back to callbackURL
+await signInWithGoogle(routes.signIn); // redirects to Google, then back to callbackURL
 const { data, isPending } = useSession();
 await signOutUser(); // also clears the cached JWT
 ```
+
+## Sign-in page (`/sign-in`)
+
+`src/app/sign-in/page.tsx` renders the client component `src/components/auth/sign-in-form.tsx`.
+
+- **Fields:** Email and Password (min 6 chars, with a show/hide toggle), plus a Google OAuth button. The validation matches the sign-up form (`aria-invalid` + `aria-describedby` + inline `FieldError`); errors clear live once the visitor edits a field.
+- **Loading states:** Submit shows `Signing in…` with a spinner while Better Auth verifies the credentials; the Google button shows `Redirecting to Google…` until the browser leaves for Google. All inputs and buttons are disabled while either is in flight.
+- **Error handling:** Validation failures and server failures show a form-level alert (`#signin-form-error`) and a Sonner error toast. `INVALID_EMAIL_OR_PASSWORD` / invalid-credential responses map to "Incorrect email or password…" with focus returned to the Password field once the inputs re-enable; email-verification and rate-limit codes get dedicated messages; unexpected errors and network failures fall back to a generic message with the server text when available.
+- **Success & role-based redirect:** On a successful email sign-in, the returned user (including the custom `role` field) is written into `AuthProvider` immediately so the navbar updates, a Sonner success toast (`Welcome back, {firstName}!` / `Signed in as {role}.`) appears, and the browser is sent via `router.replace` + `router.refresh` to:
+  - Admin → `/dashboard/admin`
+  - Vendor → `/dashboard/vendor`
+  - Customer → `/dashboard/customer` (default for missing/unknown roles)
+- **Google OAuth:** `Sign in with Google` stores a session marker, calls `signInWithGoogle("/sign-in")` and keeps the button loading until Google takes over. Because the role is only known after the OAuth round-trip, Better Auth returns to `/sign-in`; the form's redirect effect waits for `AuthProvider` to load the session, shows a "Signed in with Google!" toast, and replaces the URL with the role's dashboard. If the visitor returns without a session, the marker is cleared and an error toast explains that Google sign-in wasn't completed.
+- **Already signed in:** Visiting `/sign-in` with an active session (or returning from Google) shows a centered "You're already signed in" status card with a spinner and redirects to the same role-based destination. Unknown or missing roles normalize to `customer` via `normalizeUserRole`.
 
 ## Sign-up page (`/sign-up`)
 
@@ -160,15 +177,16 @@ await signOutUser(); // also clears the cached JWT
 - **Account Role:** Customer (default) or Vendor, chosen from two accessible card-style radio options. `SignUpRole` (`src/types/auth.ts`) and the form only ever submit `"customer"` or `"vendor"` — Admin is never offered, rendered, or submitted. Selecting a role has no effect on the Google button, which always creates a Customer account via the backend default.
 - **Validation & errors:** Inline messages under each field (`aria-invalid` + `aria-describedby`) and Sonner toasts. Validation runs on blur and then live while typing; submit re-checks everything and focuses the first invalid field. Duplicate emails (`USER_ALREADY_EXISTS` / "already exists") map to the Email field, server password errors map to the Password field, and other failures show a form-level alert. Focus is restored to the flagged field once the inputs re-enable.
 - **Profile image (optional):** Validated client-side (JPG, PNG, WEBP or GIF; non-empty; max 5 MB), previewed with a local object URL, and uploaded directly from the browser to ImgBB (`POST https://api.imgbb.com/1/upload?key=…`) on submit using `NEXT_PUBLIC_IMGBB_API_KEY`. The hosted URL is sent as the Better Auth `image`. If ImgBB fails or no key is configured, an inline error + toast explain the problem, no account is created, and the visitor can **Remove** the photo and submit again without one.
-- **Submit flow:** Button shows `Uploading photo…` while ImgBB is uploading and `Creating account…` while Better Auth creates the account. On success the response user is written into `AuthProvider` immediately (navbar updates), a success toast appears, and the browser navigates to the role-appropriate dashboard via `getDashboardHref`: Customer → `/dashboard`, Vendor → `/vendor/dashboard`.
-- **Google OAuth:** `Sign up with Google` calls `signInWithGoogle("/dashboard")` (Better Auth social provider `google`); the button shows a redirecting state until Google takes over.
+- **Submit flow:** Button shows `Uploading photo…` while ImgBB is uploading and `Creating account…` while Better Auth creates the account. On success the response user is written into `AuthProvider` immediately (navbar updates), a success toast appears, and the browser navigates to the role-appropriate dashboard via `getDashboardHref`: Customer → `/dashboard/customer`, Vendor → `/dashboard/vendor`.
+- **Google OAuth:** `Sign up with Google` calls `signInWithGoogle(getDashboardHref("customer"))` (`/dashboard/customer`; Better Auth social provider `google`); the button shows a redirecting state until Google takes over.
 
 ### Backend requirements (`../server`)
 
 - `emailAndPassword.minPasswordLength` is set to `6` in `server/index.js` to match the form rule (Better Auth's default of 8 would reject valid 6–7 character passwords).
 - `databaseHooks.user.create.before` sanitizes the requested `role`: only `"vendor"` is kept, and anything else (including `"admin"`) becomes `"customer"`, so role escalation is blocked server-side as well as in the UI.
 - Google OAuth requires `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`, and the backend needs `CLIENT_ORIGIN=http://localhost:3000` in `server/.env` for credentialed requests from the Next.js dev server.
-- Better Auth redirects Google sign-ups back to `callbackURL` (`/dashboard`). Dashboard routes are not built yet, so they currently 404 until those pages are added.
+- Better Auth redirects Google sign-ups back to `callbackURL` (`/dashboard/customer`) and the sign-in Google flow back to `/sign-in`. The dashboard routes (`/dashboard/customer`, `/dashboard/vendor`, `/dashboard/admin`) are not built yet, so they currently 404 until those pages are added.
+- Sign-in needs no extra backend configuration: Better Auth's email/password sign-in returns the user with custom fields (`role`, `businessName`, `isBlocked`) when `inferAdditionalFields` is configured on the client, and `/api/auth/me` exposes the same fields for session restoration.
 
 ## UI helpers
 
