@@ -1,0 +1,101 @@
+import {
+  ClipboardList,
+  Home,
+  LayoutDashboard,
+  Receipt,
+  Users,
+  UtensilsCrossed,
+  type LucideIcon,
+} from "lucide-react";
+
+import { normalizeUserRole, type UserRole } from "@/types/auth";
+
+/**
+ * Central route map. Adjust paths here if pages are mounted elsewhere.
+ */
+export const routes = {
+  home: "/",
+  menu: "/menu",
+  signIn: "/sign-in",
+  signUp: "/sign-up",
+  profileSettings: "/settings/profile",
+  // Customer
+  customerDashboard: "/dashboard",
+  customerOrders: "/orders",
+  // Vendor
+  vendorDashboard: "/vendor/dashboard",
+  vendorMenu: "/vendor/menu",
+  vendorOrders: "/vendor/orders",
+  // Admin
+  adminDashboard: "/admin/dashboard",
+  adminUsers: "/admin/users",
+  adminMenu: "/admin/menu",
+  adminTransactions: "/admin/transactions",
+} as const;
+
+export interface NavLink {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+}
+
+/** Links shown to everyone. */
+export const publicLinks: NavLink[] = [
+  { label: "Home", href: routes.home, icon: Home },
+  { label: "Browse Menu", href: routes.menu, icon: UtensilsCrossed },
+];
+
+export const authLinks = {
+  signIn: { label: "Sign In", href: routes.signIn },
+  signUp: { label: "Sign Up", href: routes.signUp },
+} as const;
+
+/** Primary nav links for a signed-in user, tailored to their role. */
+export function getRoleLinks(role?: string | null): NavLink[] {
+  const normalizedRole = normalizeUserRole(role);
+
+  if (normalizedRole === "admin") {
+    return [
+      { label: "Home", href: routes.home, icon: Home },
+      { label: "Dashboard", href: routes.adminDashboard, icon: LayoutDashboard },
+      { label: "Users", href: routes.adminUsers, icon: Users },
+      { label: "Manage Menu", href: routes.adminMenu, icon: UtensilsCrossed },
+      { label: "Transactions", href: routes.adminTransactions, icon: Receipt },
+    ];
+  }
+
+  if (normalizedRole === "vendor") {
+    return [
+      { label: "Home", href: routes.home, icon: Home },
+      { label: "Dashboard", href: routes.vendorDashboard, icon: LayoutDashboard },
+      { label: "My Menu", href: routes.vendorMenu, icon: UtensilsCrossed },
+      { label: "Orders", href: routes.vendorOrders, icon: ClipboardList },
+    ];
+  }
+
+  return [
+    { label: "Home", href: routes.home, icon: Home },
+    { label: "Browse Menu", href: routes.menu, icon: UtensilsCrossed },
+    { label: "My Orders", href: routes.customerOrders, icon: ClipboardList },
+  ];
+}
+
+export function getDashboardHref(role?: string | null): string {
+  const normalizedRole: UserRole = normalizeUserRole(role);
+  if (normalizedRole === "admin") return routes.adminDashboard;
+  if (normalizedRole === "vendor") return routes.vendorDashboard;
+  return routes.customerDashboard;
+}
+
+export const roleLabels: Record<UserRole, string> = {
+  customer: "Customer",
+  vendor: "Vendor",
+  admin: "Admin",
+};
+
+/** True when `href` is the current page or an ancestor of it. */
+export function isLinkActive(pathname: string | null, href: string): boolean {
+  if (!pathname) return false;
+  if (href === routes.home) return pathname === routes.home;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}

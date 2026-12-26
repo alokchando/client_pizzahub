@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { Toaster } from "sonner";
+
+import { Footer } from "@/components/layout/footer";
+import { Navbar } from "@/components/layout/navbar";
+import { AuthProvider } from "@/components/providers/auth-provider";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -36,18 +40,22 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${plusJakartaSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
-        {children}
-        <Toaster
-          position="top-right"
-          theme="light"
-          richColors
-          closeButton
-          toastOptions={{
-            classNames: {
-              toast: "font-sans",
-            },
-          }}
-        />
+        <AuthProvider>
+          <Navbar />
+          <div className="flex flex-1 flex-col">{children}</div>
+          <Footer />
+          <Toaster
+            position="top-right"
+            theme="light"
+            richColors
+            closeButton
+            toastOptions={{
+              classNames: {
+                toast: "font-sans",
+              },
+            }}
+          />
+        </AuthProvider>
       </body>
     </html>
   );

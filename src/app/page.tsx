@@ -100,35 +100,6 @@ export default function Home() {
         className="pointer-events-none absolute top-1/2 -left-40 -z-10 size-[24rem] rounded-full bg-pizza-red/10 blur-3xl"
       />
 
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6">
-        <a href="#" className="flex items-center gap-2.5" aria-label="PizzaHub home">
-          <span className="flex size-10 items-center justify-center rounded-full bg-pizza-red text-white shadow-md shadow-pizza-red/30">
-            <Pizza className="size-5" aria-hidden />
-          </span>
-          <span className="font-heading text-2xl font-extrabold tracking-tight text-pizza-charcoal">
-            Pizza<span className="text-pizza-red">Hub</span>
-          </span>
-        </a>
-
-        <nav className="hidden items-center gap-8 text-sm font-medium text-muted-foreground md:flex">
-          <a href="#features" className="transition-colors hover:text-foreground">
-            Why PizzaHub
-          </a>
-          <a href="#foundation" className="transition-colors hover:text-foreground">
-            Project setup
-          </a>
-        </nav>
-
-        <Button
-          size="lg"
-          className="h-11 gap-2 rounded-full px-5 font-semibold shadow-lg shadow-pizza-red/20"
-          onClick={orderToast}
-        >
-          <ShoppingBag className="size-4" aria-hidden />
-          Order now
-        </Button>
-      </header>
-
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-6">
         {/* Hero */}
         <section className="grid items-center gap-14 py-14 md:py-20 lg:grid-cols-[1.1fr_0.9fr] lg:gap-10">
@@ -360,13 +331,6 @@ export default function Home() {
           </Card>
         </section>
       </main>
-
-      <footer className="border-t border-border/70">
-        <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-2 px-6 py-6 text-sm text-muted-foreground sm:flex-row">
-          <p>© {new Date().getFullYear()} PizzaHub. Made with love (and extra cheese).</p>
-          <p>Next.js · Tailwind CSS · shadcn/ui · Framer Motion</p>
-        </div>
-      </footer>
     </div>
   );
 }
