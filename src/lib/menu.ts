@@ -74,11 +74,65 @@ function isApprovedItem(item: UnknownRecord): boolean {
   return !status || status === "approved";
 }
 
-function formatCategoryLabel(value: string): string {
+export function formatCategoryLabel(value: string): string {
   return value
     .replace(/[_-]+/g, " ")
     .replace(/\s+/g, " ")
     .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+/**
+ * Maps the category labels used across PizzaHub (slugs, display names and
+ * common variants) onto a single filter key, e.g. `classic` or `meat-lovers`.
+ */
+const CATEGORY_KEY_ALIASES: Record<string, string> = {
+  classic: "classic",
+  classics: "classic",
+  "classic pizza": "classic",
+  "classic pizzas": "classic",
+  vegetarian: "vegetarian",
+  "vegetarian pizza": "vegetarian",
+  "vegetarian pizzas": "vegetarian",
+  veggie: "vegetarian",
+  "meat lovers": "meat-lovers",
+  "meat lover": "meat-lovers",
+  "meat lovers pizzas": "meat-lovers",
+  "meat lovers pizza": "meat-lovers",
+  specialty: "specialty",
+  "specialty pizza": "specialty",
+  "specialty pizzas": "specialty",
+  "speciality pizzas": "specialty",
+  "specialty gourmet pizzas": "specialty",
+  "gourmet pizzas": "specialty",
+  gourmet: "specialty",
+  sides: "sides",
+  side: "sides",
+  "sides appetizers": "sides",
+  "sides and appetizers": "sides",
+  appetizers: "sides",
+  appetisers: "sides",
+  beverages: "beverages",
+  beverage: "beverages",
+  "beverages desserts": "beverages",
+  "beverages and desserts": "beverages",
+  drinks: "beverages",
+  desserts: "beverages",
+};
+
+export function getCategoryKey(value: string): string {
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9\s]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!normalized) return "menu";
+  return (
+    CATEGORY_KEY_ALIASES[normalized] ?? normalized.replace(/\s+/g, "-")
+  );
 }
 
 function resolveVendorName(item: UnknownRecord): string {
@@ -130,7 +184,9 @@ function normalizeMenuItem(item: UnknownRecord): FeaturedMenuItem | null {
   return {
     id,
     name: readText(item.name) ?? readText(item.itemName) ?? "Untitled menu item",
+    description: readText(item.description) ?? "",
     category: rawCategory ? formatCategoryLabel(rawCategory) : "Menu",
+    categoryKey: rawCategory ? getCategoryKey(rawCategory) : "menu",
     price: readPrice(item.price),
     location: readText(item.location) ?? "Location unavailable",
     vendorName: resolveVendorName(item),
@@ -142,10 +198,10 @@ function normalizeMenuItem(item: UnknownRecord): FeaturedMenuItem | null {
 }
 
 /**
- * Normalises any supported `GET /api/menu?featured=true` response into the
- * approved, display-ready items used by the featured grid.
+ * Normalises any supported `GET /api/menu` response into the approved,
+ * display-ready items used by the public menu and featured grids.
  */
-export function normalizeFeaturedMenu(payload: unknown): FeaturedMenuItem[] {
+export function normalizeMenuItems(payload: unknown): FeaturedMenuItem[] {
   const seen = new Set<string>();
   const items: FeaturedMenuItem[] = [];
 
@@ -160,6 +216,11 @@ export function normalizeFeaturedMenu(payload: unknown): FeaturedMenuItem[] {
   }
 
   return items;
+}
+
+/** Alias kept for the Home page's featured grid. */
+export function normalizeFeaturedMenu(payload: unknown): FeaturedMenuItem[] {
+  return normalizeMenuItems(payload);
 }
 
 /** Formats a menu price as USD, e.g. `$14.99`. */

@@ -20,12 +20,12 @@ import {
   Tag,
 } from "lucide-react";
 
+import { useMenuItemLink } from "@/hooks/use-menu-item-link";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import {
   FEATURED_MENU_QUERY,
   formatMenuPrice,
-  getMenuItemHref,
   normalizeFeaturedMenu,
 } from "@/lib/menu";
 import { routes } from "@/lib/navigation";
@@ -257,6 +257,8 @@ function MenuItemImage({ item }: { item: FeaturedMenuItem }) {
 }
 
 function FeaturedMenuCard({ item }: { item: FeaturedMenuItem }) {
+  const { href, onClick } = useMenuItemLink(item.id);
+
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-card text-card-foreground shadow-xl shadow-black/20 transition-[transform,border-color,box-shadow] duration-300 ease-out hover:-translate-y-1.5 hover:border-pizza-orange/45 hover:shadow-2xl hover:shadow-black/35 motion-reduce:transform-none motion-reduce:transition-none">
       {/* Fixed aspect ratio keeps every card's media area identical */}
@@ -322,7 +324,8 @@ function FeaturedMenuCard({ item }: { item: FeaturedMenuItem }) {
             className="h-11 w-full rounded-full bg-pizza-red px-5 text-sm font-bold text-white shadow-md shadow-pizza-red/20 hover:bg-pizza-red-dark focus-visible:border-pizza-orange-light focus-visible:ring-4 focus-visible:ring-pizza-orange-light/60"
           >
             <Link
-              href={getMenuItemHref(item.id)}
+              href={href}
+              onClick={onClick}
               aria-label={`View Details for ${item.name}`}
             >
               View Details

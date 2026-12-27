@@ -35,11 +35,13 @@ export interface ApiMenuItem {
   vendorBusinessName?: string | null;
 }
 
-/** A normalised, display-ready featured menu item. */
+/** A normalised, display-ready menu item. */
 export interface FeaturedMenuItem {
   id: string;
   name: string;
+  description: string;
   category: string;
+  categoryKey: string;
   price: number | null;
   location: string;
   vendorName: string;
