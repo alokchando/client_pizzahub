@@ -2,6 +2,7 @@ import type {
   CustomerOrder,
   CustomerOrderVendor,
   OrderStatus,
+  VendorOrder,
 } from "@/types/order";
 
 const FALLBACK_VENDOR_NAME = "PizzaHub Vendor";
@@ -127,8 +128,11 @@ export function getOrderStatusLabel(
     .replace(/\b\w/g, (character) => character.toUpperCase());
 }
 
-/** Finds the order array in the common API response envelopes. */
-function extractRawOrders(payload: unknown, depth = 0): unknown[] {
+/**
+ * Finds the order array in the common API response envelopes.
+ * Shared by the customer and vendor order normalisers.
+ */
+export function extractRawOrders(payload: unknown, depth = 0): unknown[] {
   if (Array.isArray(payload)) return payload;
   if (!isRecord(payload) || depth > 2) return [];
 
@@ -244,6 +248,42 @@ export function normalizeCustomerOrders(payload: unknown): CustomerOrder[] {
   return orders;
 }
 
+/**
+ * Normalises any supported `GET /api/orders/vendor` response into the
+ * display-ready order summaries used by the vendor dashboard.
+ */
+export function normalizeVendorOrders(payload: unknown): VendorOrder[] {
+  const seen = new Set<string>();
+  const orders: VendorOrder[] = [];
+
+  for (const raw of extractRawOrders(payload)) {
+    if (!isRecord(raw)) continue;
+
+    const id = readId(raw._id) ?? readId(raw.id);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+
+    const item = isRecord(raw.item) ? raw.item : null;
+    const rawStatus = readText(raw.status) ?? "";
+
+    orders.push({
+      id,
+      itemName:
+        readText(raw.itemName) ??
+        readText(item?.name) ??
+        readText(item?.itemName) ??
+        "Menu item",
+      customerEmail: readText(raw.customerEmail) ?? "",
+      deliveryDate: readText(raw.deliveryDate) ?? "",
+      status: normalizeOrderStatus(raw.status),
+      rawStatus,
+      createdAt: readText(raw.createdAt),
+    });
+  }
+
+  return orders;
+}
+
 export interface OrderStatusCounts {
   total: number;
   pending: number;
@@ -256,7 +296,7 @@ export interface OrderStatusCounts {
 }
 
 export function getOrderStatusCounts(
-  orders: readonly CustomerOrder[]
+  orders: readonly { status: OrderStatus }[]
 ): OrderStatusCounts {
   const counts: OrderStatusCounts = {
     total: orders.length,
@@ -283,9 +323,9 @@ export interface OrderChartDatum {
   color: string;
 }
 
-/** Status breakdown data for the Recharts donut chart. */
+/** Status breakdown data for the Recharts order status charts. */
 export function getOrderChartData(
-  orders: readonly CustomerOrder[]
+  orders: readonly { status: OrderStatus }[]
 ): OrderChartDatum[] {
   const counts = getOrderStatusCounts(orders);
 

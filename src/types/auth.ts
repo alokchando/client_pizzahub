@@ -16,6 +16,9 @@ export interface AuthUser {
   role?: string | null;
   businessName?: string | null;
   isBlocked?: boolean;
+  /** Vendor subscription tier (`"free"` or `"premium"`). */
+  subscriptionPlan?: string | null;
+  subscriptionExpiresAt?: string | null;
 }
 
 const USER_ROLES: readonly UserRole[] = ["customer", "vendor", "admin"];

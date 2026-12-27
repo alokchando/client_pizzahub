@@ -33,3 +33,18 @@ export interface CustomerOrder {
   rawStatus: string;
   createdAt: string | null;
 }
+
+/**
+ * Display-ready order returned by `GET /api/orders/vendor`.
+ * Vendor orders are not populated with the menu item document, so the
+ * denormalised fields stored on the order are used instead.
+ */
+export interface VendorOrder {
+  id: string;
+  itemName: string;
+  customerEmail: string;
+  deliveryDate: string;
+  status: OrderStatus;
+  rawStatus: string;
+  createdAt: string | null;
+}
