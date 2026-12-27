@@ -1,5 +1,9 @@
 import { routes } from "@/lib/navigation";
-import type { FeaturedMenuItem } from "@/types/menu";
+import type {
+  FeaturedMenuItem,
+  MenuItemDetail,
+  MenuItemVendor,
+} from "@/types/menu";
 
 /** Query sent to `GET /api/menu` for the Home page featured grid. */
 export const FEATURED_MENU_QUERY = { featured: "true" } as const;
@@ -221,6 +225,105 @@ export function normalizeMenuItems(payload: unknown): FeaturedMenuItem[] {
 /** Alias kept for the Home page's featured grid. */
 export function normalizeFeaturedMenu(payload: unknown): FeaturedMenuItem[] {
   return normalizeMenuItems(payload);
+}
+
+/** Finds the item object whether the API returns it bare or wrapped. */
+function extractMenuItemRecord(
+  payload: unknown,
+  depth = 0
+): UnknownRecord | null {
+  if (!isRecord(payload) || depth > 2) return null;
+  if (readId(payload._id) ?? readId(payload.id)) return payload;
+
+  for (const key of ["item", "menuItem", "data", "result"]) {
+    const value = payload[key];
+    if (isRecord(value)) {
+      const found = extractMenuItemRecord(value, depth + 1);
+      if (found) return found;
+    }
+  }
+
+  return null;
+}
+
+function resolveDetailVendorId(item: UnknownRecord): string | null {
+  if (isRecord(item.vendorId)) return readId(item.vendorId);
+
+  const direct = readText(item.vendorId);
+  if (direct) return direct;
+
+  if (isRecord(item.vendor)) return readId(item.vendor);
+
+  const vendorText = readText(item.vendor);
+  if (vendorText && OBJECT_ID_RE.test(vendorText)) return vendorText;
+
+  return null;
+}
+
+function resolveDetailVendor(item: UnknownRecord): MenuItemVendor | null {
+  const source = isRecord(item.vendor)
+    ? item.vendor
+    : isRecord(item.vendorId)
+      ? item.vendorId
+      : null;
+
+  if (!source) return null;
+
+  const vendor: MenuItemVendor = {
+    id: readId(source),
+    name: readText(source.name),
+    businessName:
+      readText(source.businessName) ?? readText(source.business_name),
+    email: readText(source.email),
+    image: readText(source.image) ?? readText(source.imageUrl),
+  };
+
+  if (
+    !vendor.id &&
+    !vendor.name &&
+    !vendor.businessName &&
+    !vendor.email &&
+    !vendor.image
+  ) {
+    return null;
+  }
+
+  return vendor;
+}
+
+/**
+ * Normalises the `GET /api/menu/:id` response into the full detail model used
+ * by the private menu item page.
+ */
+export function normalizeMenuItemDetail(
+  payload: unknown
+): MenuItemDetail | null {
+  const item = extractMenuItemRecord(payload);
+  if (!item) return null;
+
+  const id = readId(item._id) ?? readId(item.id);
+  if (!id) return null;
+
+  const rawCategory = readText(item.category) ?? readText(item.categoryName);
+
+  return {
+    id,
+    name: readText(item.name) ?? readText(item.itemName) ?? "Untitled menu item",
+    description: readText(item.description) ?? "",
+    category: rawCategory ? formatCategoryLabel(rawCategory) : "Menu",
+    categoryKey: rawCategory ? getCategoryKey(rawCategory) : "menu",
+    price: readPrice(item.price),
+    location: readText(item.location) ?? "Location unavailable",
+    vendorName: resolveVendorName(item),
+    image:
+      readText(item.image) ??
+      readText(item.imageUrl) ??
+      readText(item.imageURL),
+    status: readText(item.status)?.toLowerCase() ?? null,
+    featured: item.featured === true,
+    vendorId: resolveDetailVendorId(item),
+    vendor: resolveDetailVendor(item),
+  };
 }
 
 /** Formats a menu price as USD, e.g. `$14.99`. */
