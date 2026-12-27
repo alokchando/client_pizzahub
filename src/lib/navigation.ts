@@ -21,7 +21,7 @@ export const routes = {
   profileSettings: "/settings/profile",
   // Customer
   customerDashboard: "/dashboard/customer",
-  customerOrders: "/orders",
+  customerOrders: "/dashboard/customer/orders",
   // Vendor
   vendorDashboard: "/dashboard/vendor",
   vendorMenu: "/vendor/menu",

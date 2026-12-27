@@ -41,6 +41,21 @@ const roleBadgeStyles: Record<UserRole, string> = {
 
 const navItemBase =
   "group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pizza-orange/60";
+
+function isDashboardLinkActive(
+  pathname: string | null,
+  href: string
+): boolean {
+  // Overview links live at the dashboard root and must not stay active on
+  // nested pages like /dashboard/customer/orders.
+  const overviewHrefs: string[] = [
+    routes.customerDashboard,
+    routes.vendorDashboard,
+    routes.adminDashboard,
+  ];
+  if (overviewHrefs.includes(href)) return pathname === href;
+  return isLinkActive(pathname, href);
+}
 const navItemActive = "bg-pizza-red/10 text-pizza-red";
 const navItemInactive =
   "text-muted-foreground hover:bg-secondary/80 hover:text-pizza-charcoal";
@@ -153,7 +168,7 @@ function DashboardSidebarContent({
         </p>
         <ul className="space-y-1">
           {links.map((link) => {
-            const active = isLinkActive(pathname, link.href);
+            const active = isDashboardLinkActive(pathname, link.href);
             const Icon = link.icon;
             return (
               <li key={link.href}>
