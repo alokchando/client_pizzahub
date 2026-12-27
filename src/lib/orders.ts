@@ -250,7 +250,7 @@ export function normalizeCustomerOrders(payload: unknown): CustomerOrder[] {
 
 /**
  * Normalises any supported `GET /api/orders/vendor` response into the
- * display-ready order summaries used by the vendor dashboard.
+ * display-ready order records used by the vendor dashboard.
  */
 export function normalizeVendorOrders(payload: unknown): VendorOrder[] {
   const seen = new Set<string>();
@@ -263,18 +263,51 @@ export function normalizeVendorOrders(payload: unknown): VendorOrder[] {
     if (!id || seen.has(id)) continue;
     seen.add(id);
 
-    const item = isRecord(raw.item) ? raw.item : null;
+    const item = isRecord(raw.item)
+      ? raw.item
+      : isRecord(raw.itemId)
+        ? raw.itemId
+        : null;
+    const customer = isRecord(raw.customer)
+      ? raw.customer
+      : isRecord(raw.customerId)
+        ? raw.customerId
+        : null;
     const rawStatus = readText(raw.status) ?? "";
+
+    const customerEmail =
+      readText(raw.customerEmail) ?? readText(customer?.email) ?? "";
+    const customerName =
+      readText(raw.customerName) ??
+      readText(customer?.name) ??
+      (customerEmail ? customerEmail.split("@")[0] : "") ??
+      "Customer";
 
     orders.push({
       id,
+      itemId: readId(raw.itemId) ?? readId(item),
       itemName:
         readText(raw.itemName) ??
         readText(item?.name) ??
         readText(item?.itemName) ??
         "Menu item",
-      customerEmail: readText(raw.customerEmail) ?? "",
+      itemImage:
+        readText(raw.itemImage) ??
+        readText(raw.image) ??
+        readText(raw.imageUrl) ??
+        readText(item?.image) ??
+        readText(item?.imageUrl) ??
+        readText(item?.imageURL),
+      itemPrice: readPrice(raw.itemPrice) ?? readPrice(raw.price) ?? readPrice(item?.price),
+      customerName: customerName || "Customer",
+      customerEmail,
+      customerImage:
+        readText(raw.customerImage) ??
+        readText(customer?.image) ??
+        readText(customer?.imageUrl),
       deliveryDate: readText(raw.deliveryDate) ?? "",
+      deliveryAddress: readText(raw.deliveryAddress) ?? "Address unavailable",
+      message: readText(raw.message) ?? readText(raw.specialInstructions) ?? "",
       status: normalizeOrderStatus(raw.status),
       rawStatus,
       createdAt: readText(raw.createdAt),
