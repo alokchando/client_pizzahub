@@ -1,7 +1,9 @@
 import {
   ClipboardList,
+  Crown,
   Home,
   LayoutDashboard,
+  Plus,
   Receipt,
   Users,
   UtensilsCrossed,
@@ -18,7 +20,7 @@ export const routes = {
   menu: "/menu",
   signIn: "/sign-in",
   signUp: "/sign-up",
-  profileSettings: "/settings/profile",
+  profileSettings: "/dashboard/profile",
   // Customer
   customerDashboard: "/dashboard/customer",
   customerOrders: "/dashboard/customer/orders",
@@ -27,15 +29,18 @@ export const routes = {
   vendorAddItem: "/dashboard/vendor/add-item",
   vendorMyItems: "/dashboard/vendor/my-items",
   vendorIncomingOrders: "/dashboard/vendor/orders",
-  vendorMenu: "/vendor/menu",
-  vendorOrders: "/vendor/orders",
+  vendorSubscription: "/dashboard/vendor/subscription",
+  vendorMenu: "/dashboard/vendor/my-items",
+  vendorOrders: "/dashboard/vendor/orders",
   // Billing
-  checkout: "/checkout",
+  checkout: "/dashboard/vendor/subscription",
+  paymentSuccess: "/payment/success",
+  paymentCancel: "/payment/cancel",
   // Admin
   adminDashboard: "/dashboard/admin",
-  adminUsers: "/admin/users",
-  adminMenu: "/admin/menu",
-  adminTransactions: "/admin/transactions",
+  adminUsers: "/dashboard/admin/users",
+  adminMenu: "/dashboard/admin/menu",
+  adminTransactions: "/dashboard/admin/transactions",
 } as const;
 
 export interface NavLink {
@@ -104,8 +109,10 @@ export function getDashboardLinks(role?: string | null): NavLink[] {
   if (normalizedRole === "vendor") {
     return [
       { label: "Overview", href: routes.vendorDashboard, icon: LayoutDashboard },
-      { label: "My Menu", href: routes.vendorMenu, icon: UtensilsCrossed },
-      { label: "Orders", href: routes.vendorOrders, icon: ClipboardList },
+      { label: "Add Item", href: routes.vendorAddItem, icon: Plus },
+      { label: "My Items", href: routes.vendorMyItems, icon: UtensilsCrossed },
+      { label: "Orders", href: routes.vendorIncomingOrders, icon: ClipboardList },
+      { label: "Subscription", href: routes.vendorSubscription, icon: Crown },
     ];
   }
 

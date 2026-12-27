@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { getDashboardHref, roleLabels } from "@/lib/navigation";
 import { normalizeUserRole } from "@/types/auth";
 
-type GuardedDashboardRole = "customer" | "vendor";
+type GuardedDashboardRole = "customer" | "vendor" | "admin";
 
 const GUARD_COPY: Record<
   GuardedDashboardRole,
@@ -26,6 +26,12 @@ const GUARD_COPY: Record<
     title: "This dashboard is for vendors",
     detail:
       "Menu performance, order stats and subscription details are only available to vendor accounts.",
+  },
+  admin: {
+    areaLabel: "Admin area",
+    title: "This dashboard is for admins",
+    detail:
+      "Platform statistics, user moderation, menu review and transaction records are only available to admin accounts.",
   },
 };
 
