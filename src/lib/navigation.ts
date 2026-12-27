@@ -80,6 +80,37 @@ export function getRoleLinks(role?: string | null): NavLink[] {
   ];
 }
 
+/**
+ * Navigation shown inside the shared dashboard sidebar, tailored to the
+ * signed-in user's role. Each role starts with its own overview page.
+ */
+export function getDashboardLinks(role?: string | null): NavLink[] {
+  const normalizedRole = normalizeUserRole(role);
+
+  if (normalizedRole === "admin") {
+    return [
+      { label: "Overview", href: routes.adminDashboard, icon: LayoutDashboard },
+      { label: "Users", href: routes.adminUsers, icon: Users },
+      { label: "Manage Menu", href: routes.adminMenu, icon: UtensilsCrossed },
+      { label: "Transactions", href: routes.adminTransactions, icon: Receipt },
+    ];
+  }
+
+  if (normalizedRole === "vendor") {
+    return [
+      { label: "Overview", href: routes.vendorDashboard, icon: LayoutDashboard },
+      { label: "My Menu", href: routes.vendorMenu, icon: UtensilsCrossed },
+      { label: "Orders", href: routes.vendorOrders, icon: ClipboardList },
+    ];
+  }
+
+  return [
+    { label: "Overview", href: routes.customerDashboard, icon: LayoutDashboard },
+    { label: "My Orders", href: routes.customerOrders, icon: ClipboardList },
+    { label: "Browse Menu", href: routes.menu, icon: UtensilsCrossed },
+  ];
+}
+
 export function getDashboardHref(role?: string | null): string {
   const normalizedRole: UserRole = normalizeUserRole(role);
   if (normalizedRole === "admin") return routes.adminDashboard;
