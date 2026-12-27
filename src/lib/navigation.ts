@@ -24,8 +24,11 @@ export const routes = {
   customerOrders: "/dashboard/customer/orders",
   // Vendor
   vendorDashboard: "/dashboard/vendor",
+  vendorAddItem: "/dashboard/vendor/add-item",
   vendorMenu: "/vendor/menu",
   vendorOrders: "/vendor/orders",
+  // Billing
+  checkout: "/checkout",
   // Admin
   adminDashboard: "/dashboard/admin",
   adminUsers: "/admin/users",

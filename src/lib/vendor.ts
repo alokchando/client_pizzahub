@@ -91,3 +91,86 @@ export function normalizeSubscriptionPlan(
     ? "premium"
     : "free";
 }
+
+/** Maximum number of counted items allowed on the Free vendor plan. */
+export const FREE_PLAN_MENU_LIMIT = 3;
+
+export const FREE_PLAN_LIMIT_FALLBACK_MESSAGE = `Free plan allows up to ${FREE_PLAN_MENU_LIMIT} menu items. Upgrade to Premium for unlimited items.`;
+
+export const MENU_ITEM_LIMITS = {
+  name: 80,
+  description: 500,
+  location: 120,
+  price: 10000,
+} as const;
+
+export function validateMenuItemName(value: string): string | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return "Item name is required.";
+  if (trimmed.length > MENU_ITEM_LIMITS.name) {
+    return `Item name must be ${MENU_ITEM_LIMITS.name} characters or fewer.`;
+  }
+  return undefined;
+}
+
+export function validateMenuItemDescription(
+  value: string
+): string | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return "Description is required.";
+  if (trimmed.length > MENU_ITEM_LIMITS.description) {
+    return `Description must be ${MENU_ITEM_LIMITS.description} characters or fewer.`;
+  }
+  return undefined;
+}
+
+export function validateMenuItemLocation(value: string): string | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return "Location is required.";
+  if (trimmed.length > MENU_ITEM_LIMITS.location) {
+    return `Location must be ${MENU_ITEM_LIMITS.location} characters or fewer.`;
+  }
+  return undefined;
+}
+
+export function validateMenuItemPrice(input: string): {
+  value?: number;
+  error?: string;
+} {
+  const trimmed = input.trim();
+  if (!trimmed) return { error: "Price is required." };
+  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
+    return { error: "Enter a valid price, like 16.99." };
+  }
+
+  const price = Number(trimmed);
+  if (!Number.isFinite(price)) {
+    return { error: "Enter a valid price, like 16.99." };
+  }
+  if (price <= 0) return { error: "Price must be greater than $0." };
+  if (price > MENU_ITEM_LIMITS.price) {
+    return { error: "Price must be $10,000 or less." };
+  }
+
+  return { value: price };
+}
+
+/**
+ * True when `POST /api/vendor/menu` was rejected because the vendor's Free
+ * plan has reached its menu item limit.
+ */
+export function isFreePlanLimitError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+
+  const record = error as { status?: unknown; message?: unknown };
+  if (record.status !== 403) return false;
+
+  const message =
+    typeof record.message === "string" ? record.message.toLowerCase() : "";
+  return (
+    message.includes("free plan") ||
+    message.includes("up to 3 menu items") ||
+    (message.includes("upgrade") && message.includes("menu item")) ||
+    (message.includes("limit") && message.includes("menu item"))
+  );
+}

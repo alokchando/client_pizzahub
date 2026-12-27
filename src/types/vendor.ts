@@ -8,3 +8,13 @@ export interface VendorMenuItemSummary {
   /** True when the item is approved/active and visible on the public menu. */
   active: boolean;
 }
+
+/** Payload accepted by `POST /api/vendor/menu`. */
+export interface CreateMenuItemInput {
+  name: string;
+  category: string;
+  description: string;
+  price: number;
+  location: string;
+  image: string;
+}
