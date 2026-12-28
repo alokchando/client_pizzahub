@@ -66,10 +66,15 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 async function loadCurrentUser(): Promise<SessionResult> {
   try {
     // `/api/auth/*` endpoints use the session cookie, so no JWT is attached.
-    const data = await api.get<{ user?: AuthUser | null }>("/api/auth/me", {
-      auth: false,
-    });
-    return { ok: true, user: data.user ?? null };
+    // A 401 on public pages simply means the visitor is a guest.
+    const data = await api.get<{ user?: AuthUser | null } | null>(
+      "/api/auth/me",
+      {
+        auth: false,
+        silentUnauthorized: true,
+      }
+    );
+    return { ok: true, user: data?.user ?? null };
   } catch (error) {
     if (error instanceof ApiError && error.isUnauthorized) {
       return { ok: true, user: null };
@@ -102,16 +107,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     const checkId = ++checkIdRef.current;
 
-    loadCurrentUser().then((result) => {
-      if (cancelled || checkId !== checkIdRef.current) return;
-      if (result.ok) {
-        setUserState(result.user);
-        setError(null);
-      } else {
-        setError(result.message);
-      }
-      setIsLoading(false);
-    });
+    loadCurrentUser()
+      .then((result) => {
+        if (cancelled || checkId !== checkIdRef.current) return;
+        if (result.ok) {
+          setUserState(result.user);
+          setError(null);
+        } else {
+          setError(result.message);
+        }
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (cancelled || checkId !== checkIdRef.current) return;
+        setError(SESSION_CHECK_ERROR_MESSAGE);
+        setIsLoading(false);
+      });
 
     return () => {
       cancelled = true;

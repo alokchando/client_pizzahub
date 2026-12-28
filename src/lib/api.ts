@@ -13,7 +13,7 @@
  */
 
 export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001"
+  process.env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:3001"
 ).replace(/\/+$/, "");
 
 const TOKEN_ENDPOINT = "/api/auth/token";
@@ -181,6 +181,13 @@ export interface ApiRequestOptions
   auth?: boolean;
   /** Disable the refresh-token-and-retry behaviour on 401. @default false */
   skipAuthRefresh?: boolean;
+  /**
+   * Treat a 401 as a signed-out result and resolve to `null` instead of
+   * throwing {@link ApiError}. Used by session probes such as
+   * `GET /api/auth/me`, where 401 simply means "no active session".
+   * @default false
+   */
+  silentUnauthorized?: boolean;
 }
 
 type ApiMethodOptions = Omit<ApiRequestOptions, "method" | "body">;
@@ -254,13 +261,17 @@ export async function apiFetch<T = unknown>(
     query,
     auth = true,
     skipAuthRefresh = false,
+    silentUnauthorized = false,
     cache = "no-store",
     ...rest
   } = options;
 
   const url = buildUrl(path, query);
-  const isAuthEndpoint = new URL(url).pathname.startsWith("/api/auth/");
+  const pathname = new URL(url).pathname;
+  const isAuthEndpoint = pathname.startsWith("/api/auth/");
+  const isSessionProbe = pathname === "/api/auth/me";
   const attachAuth = auth && !isAuthEndpoint;
+  const treatUnauthorizedAsSignedOut = silentUnauthorized || isSessionProbe;
 
   const execute = async (token: string | null): Promise<Response> => {
     const headers = new Headers(inputHeaders);
@@ -281,16 +292,26 @@ export async function apiFetch<T = unknown>(
   let response = await execute(token);
 
   // The JWT may have expired or been revoked: refresh once and replay.
-  if (response.status === 401 && attachAuth && !skipAuthRefresh) {
-    clearAuthToken();
-    const refreshedToken = await getAuthToken({ forceRefresh: true });
-    if (refreshedToken) {
-      response = await execute(refreshedToken);
+  if (response.status === 401) {
+    if (attachAuth && !skipAuthRefresh) {
+      clearAuthToken();
+      const refreshedToken = await getAuthToken({ forceRefresh: true });
+      if (refreshedToken) {
+        response = await execute(refreshedToken);
+      }
+    }
+    if (response.status === 401) {
+      clearAuthToken();
     }
   }
 
   const data = await readResponseBody(response);
   if (!response.ok) {
+    // A 401 from the session probe (or an explicitly silent request) just
+    // means the visitor is signed out; never surface it as an error.
+    if (response.status === 401 && treatUnauthorizedAsSignedOut) {
+      return null as T;
+    }
     throw new ApiError(response, data, url);
   }
 

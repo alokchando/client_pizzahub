@@ -21,7 +21,7 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import { api } from "@/lib/api";
+import { api, ApiError, clearAuthToken } from "@/lib/api";
 import { routes } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { normalizeSubscriptionPlan } from "@/lib/vendor";
@@ -57,16 +57,31 @@ export function PaymentSuccessContent() {
 
     async function checkInitialStatus() {
       try {
-        const data = await api.get<{ user?: AuthUser | null }>("/api/auth/me", {
-          auth: false,
-          signal: controller.signal,
-        });
+        const data = await api.get<{ user?: AuthUser | null } | null>(
+          "/api/auth/me",
+          {
+            auth: false,
+            silentUnauthorized: true,
+            signal: controller.signal,
+          }
+        );
         if (!active) return;
-        if (data.user) {
+        if (data?.user) {
           setUser(data.user);
+        } else {
+          clearAuthToken();
+          setUser(null);
         }
-      } catch {
-        // Non-blocking: fall back to the existing session state in AuthProvider.
+      } catch (error) {
+        if (!active || controller.signal.aborted) return;
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+        if (error instanceof ApiError && error.isUnauthorized) {
+          clearAuthToken();
+          setUser(null);
+        }
+        // Non-blocking for transient errors: keep the existing session state in AuthProvider.
       } finally {
         if (active) setIsChecking(false);
       }
@@ -85,10 +100,14 @@ export function PaymentSuccessContent() {
     setIsRefreshing(true);
 
     try {
-      const data = await api.get<{ user?: AuthUser | null }>("/api/auth/me", {
-        auth: false,
-      });
-      if (data.user) {
+      const data = await api.get<{ user?: AuthUser | null } | null>(
+        "/api/auth/me",
+        {
+          auth: false,
+          silentUnauthorized: true,
+        }
+      );
+      if (data?.user) {
         setUser(data.user);
         const nextPlan = normalizeSubscriptionPlan(data.user.subscriptionPlan);
         if (nextPlan === "premium") {
@@ -101,8 +120,16 @@ export function PaymentSuccessContent() {
               "Your account hasn't been upgraded yet. Please check again in a moment.",
           });
         }
+      } else {
+        clearAuthToken();
+        setUser(null);
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.isUnauthorized) {
+        clearAuthToken();
+        setUser(null);
+        return;
+      }
       toast.error("Couldn't refresh status", {
         description:
           "We couldn't reach the server right now. Please try again shortly.",
