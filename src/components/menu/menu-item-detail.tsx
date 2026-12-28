@@ -9,6 +9,7 @@ import {
 } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
@@ -460,6 +461,8 @@ function OrderFormCard({
   item: MenuItemDetail;
   disabledReason: string | null;
 }) {
+  const router = useRouter();
+  const { user } = useAuth();
   const [deliveryDate, setDeliveryDate] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [specialInstructions, setSpecialInstructions] = useState("");
@@ -472,6 +475,13 @@ function OrderFormCard({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (orderingDisabled || isSubmitting) return;
+
+    // Placing an order is a protected action: send guests to sign in rather
+    // than failing with an unauthorized API error.
+    if (!user) {
+      router.push(routes.signIn);
+      return;
+    }
 
     const dateValue = deliveryDate.trim();
     const addressValue = deliveryAddress.trim();
@@ -522,13 +532,16 @@ function OrderFormCard({
           "Your order is now with the kitchen. We'll keep you posted as it's prepared.",
       });
     } catch (error) {
+      if (error instanceof ApiError && error.isUnauthorized) {
+        router.push(routes.signIn);
+        return;
+      }
+
       let message =
         "We couldn't reach PizzaHub. Check your connection and try again.";
 
       if (error instanceof ApiError) {
-        message = error.isUnauthorized
-          ? "Your session has expired. Please sign in again to place your order."
-          : error.message || message;
+        message = error.message || message;
       } else if (error instanceof Error && error.message) {
         message = error.message;
       }

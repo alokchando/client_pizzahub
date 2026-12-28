@@ -270,7 +270,12 @@ export async function apiFetch<T = unknown>(
   const pathname = new URL(url).pathname;
   const isAuthEndpoint = pathname.startsWith("/api/auth/");
   const isSessionProbe = pathname === "/api/auth/me";
-  const attachAuth = auth && !isAuthEndpoint;
+  // Public menu reads never require a session; a stale cached JWT must not
+  // turn a guest's menu request into a 401.
+  const isPublicMenuRead =
+    method.toUpperCase() === "GET" &&
+    (pathname === "/api/menu" || pathname.startsWith("/api/menu/"));
+  const attachAuth = auth && !isAuthEndpoint && !isPublicMenuRead;
   const treatUnauthorizedAsSignedOut = silentUnauthorized || isSessionProbe;
 
   const execute = async (token: string | null): Promise<Response> => {
