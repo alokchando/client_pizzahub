@@ -6,9 +6,9 @@ Full-stack pizza marketplace and multi-vendor ordering platform built with **Nex
 
 ## Links
 
-- **Live Site:** `<LIVE_SITE_URL>`
-- **Client Repository:** `<CLIENT_GITHUB_REPO_URL>`
-- **Server Repository:** `<SERVER_GITHUB_REPO_URL>`
+- **Live Site:** `[<LIVE_SITE_URL>](https://pizzahubclient-five.vercel.app/)`
+- **Client Repository:** `[<CLIENT_GITHUB_REPO_URL>](https://github.com/alokchando/client_pizzahub)`
+- **Server Repository:** `[<SERVER_GITHUB_REPO_URL>](https://github.com/alokchando/server_pizzahub)`
 
 ---
 
